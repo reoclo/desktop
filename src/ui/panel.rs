@@ -5,9 +5,13 @@ use rune_kit::{Button, Kit};
 
 pub fn view(s: &State, k: &Kit) -> El {
     let mut list = col().key("panel-list").w_full().px(LG).py(SM);
+    let vpn = super::panel_vpn::view(s, k);
     if s.has_tunnels() {
         if !s.current_data() {
             list = list.child(super::data_state::phase_alert(s, k).pb(SM));
+        }
+        if let Some(vpn) = vpn {
+            list = list.child(vpn).child(rule(k).my(SM));
         }
         let mut attention = col().w_full().gap(MD);
         let mut waiting = false;
@@ -28,7 +32,13 @@ pub fn view(s: &State, k: &Kit) -> El {
             list = list.child(super::panel_tunnel::view(&tunnel, s, k));
         }
     } else {
-        list = col().w_full().child(data_state(s, k));
+        let mut empty = col().w_full();
+        if let Some(vpn) = vpn {
+            empty = empty
+                .child(col().w_full().px(LG).py(SM).child(vpn))
+                .child(rule(k));
+        }
+        list = empty.child(data_state(s, k));
     }
     // Sized by its rows, and the part that gives way once the panel reaches its height.
     let viewport = col()

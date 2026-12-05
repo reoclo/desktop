@@ -24,6 +24,12 @@ Logs retains the latest 10,000 lines. The file tail reads at most 2 MiB at a tim
 
 The header shows how many tunnels are active and the combined traffic of the last 15 minutes. Approvals and a ready update sit above the tunnels, and a tunnel that failed moves to the top with its reason. Each tunnel takes one line: a state mark, its name, the endpoint, and its switch. A tunnel started in a terminal shows its server with a Terminal tag, and Stop in place of the switch. Twelve tunnels fit without scrolling.
 
+## The VPN
+
+The VPN page connects this Mac to your organization's private network through the daemon. The switch turns it on for the current organization, and the first time the daemon enrolls this Mac as a device. The page shows the device name and address, then a table of servers with each private address, whether the link is direct or relayed, the last handshake and the link's health. Healthy means a handshake in the last five minutes. The first row of the menu-bar panel has the same switch, with the address and how many servers are healthy.
+
+The VPN needs the Reoclo helper set up for it. When it is not, the page offers Set up helper, which asks for an administrator password. A daemon from a CLI older than the VPN has no VPN routes, so the page asks you to update the CLI and the panel hides its VPN row.
+
 ## Adding a tunnel
 
 Pick an organization and a server, then choose one of the ports Reoclo scanned on it or type a target. For HTTPS, the form previews the hostname before you save.

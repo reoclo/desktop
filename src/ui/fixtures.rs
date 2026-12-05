@@ -2,6 +2,7 @@ use super::{Page, State, ViewState, links::PendingLink};
 use crate::{cli::Cli, fake::Fixture, link, model::*, reducer::Model};
 use rune::TextEdit;
 mod review;
+mod vpn;
 
 impl State {
     pub fn fixture(page: &str, case: &str) -> Result<Self, serde_json::Error> {
@@ -39,6 +40,7 @@ impl State {
             "logs" => Page::Logs,
             "hosts" => Page::Hosts,
             "certificates" => Page::Certificates,
+            "vpn" => Page::Vpn,
             "settings" => Page::Settings,
             _ => Page::Tunnels,
         };
@@ -151,6 +153,7 @@ impl State {
             );
         }
         review::apply(&mut s, page, case)?;
+        vpn::apply(&mut s, page, case, f.vpn, f.vpn_servers);
         if case == "shared-failure" || case == "long-names" {
             for tunnel in &mut s.model.tunnels {
                 tunnel.server = "agent-worker-prod-01".into();

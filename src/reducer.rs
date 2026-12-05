@@ -1,7 +1,7 @@
 pub use crate::logs::LogEntry;
 use crate::model::{
     Approval, AuthEvent, ForegroundList, ForegroundTunnel, HostEntry, Status, TunnelTraffic,
-    TunnelView,
+    TunnelView, Vpn,
 };
 use serde::Deserialize;
 use std::collections::VecDeque;
@@ -15,6 +15,10 @@ pub struct Model {
     pub approvals: Vec<Approval>,
     pub host_entries: Vec<HostEntry>,
     pub auth: AuthEvent,
+    /// The VPN status the daemon last sent. None until it has answered.
+    pub vpn: Option<Vpn>,
+    /// The daemon has no VPN routes: the CLI behind it is older than the VPN.
+    pub vpn_missing: bool,
     pub selected: Option<String>,
     pub recent_logs: VecDeque<LogEntry>,
     pub log_error: Option<String>,
@@ -87,6 +91,7 @@ impl Model {
                 self.foreground = tunnels;
             }
             "auth" => self.auth = serde_json::from_str(data)?,
+            "vpn" => self.set_vpn(serde_json::from_str(data)?),
             "approvals" | "approval" => {
                 #[derive(Deserialize)]
                 struct Approvals {
@@ -104,6 +109,11 @@ impl Model {
             _ => {}
         }
         Ok(())
+    }
+
+    pub fn set_vpn(&mut self, vpn: Vpn) {
+        self.vpn = Some(vpn);
+        self.vpn_missing = false;
     }
 
     pub fn append_log(&mut self, mut entry: LogEntry) {

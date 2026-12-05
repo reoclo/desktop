@@ -45,8 +45,8 @@ pub(super) fn apply(s: &mut State, page: &str, case: &str) -> Result<(), serde_j
     if page == "logs" && case == "paused" {
         s.logs.paused = Some(s.model.recent_logs.iter().cloned().collect());
     }
-    if matches!(case, "busy" | "quiet" | "failure") {
-        crowd(s, case);
+    if matches!(case, "busy" | "quiet" | "failure" | "vpn-busy") {
+        crowd(s, if case == "vpn-busy" { "busy" } else { case });
         traffic(s)?;
     }
     if matches!(

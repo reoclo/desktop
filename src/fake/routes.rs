@@ -1,5 +1,5 @@
 use super::Fixture;
-use crate::model::{Settings, TunnelState, TunnelView};
+use crate::model::{Settings, TunnelState, TunnelView, VpnState};
 use serde_json::{Value, json};
 
 type Reply = (u16, Value, Option<String>);
@@ -16,6 +16,14 @@ fn fail(code: u16, message: &str) -> Reply {
             409 => "conflict",
             _ => "invalid",
         },"message":message}}),
+        None,
+    )
+}
+
+fn refuse(status: u16, code: &str, message: &str) -> Reply {
+    (
+        status,
+        json!({"error":{"code":code,"message":message}}),
         None,
     )
 }
@@ -44,6 +52,34 @@ pub(super) fn route(f: &mut Fixture, method: &str, path: &str, input: Value) -> 
                 json!({"entries": f.host_entries, "helper": f.status.hosts}),
                 None,
             );
+        }
+        ("GET", "/v1/vpn") => return (200, json!(f.vpn), None),
+        ("POST", "/v1/vpn/up") => {
+            let Some(org) = input.get("org").and_then(Value::as_str) else {
+                return fail(400, "org is required");
+            };
+            if !f.vpn.helper.installed {
+                return refuse(409, "helper_missing", "The Reoclo helper is not installed.");
+            }
+            if !f.vpn.helper.mesh {
+                return refuse(
+                    409,
+                    "helper_without_mesh",
+                    "The Reoclo helper cannot run the VPN yet. Run reoclo hosts setup.",
+                );
+            }
+            f.vpn.state = VpnState::On;
+            f.vpn.error = None;
+            f.vpn.org = Some(org.into());
+            f.vpn.servers = f.vpn_servers.clone();
+            return (200, json!(f.vpn), event("vpn", &json!(f.vpn)));
+        }
+        ("POST", "/v1/vpn/down") => {
+            f.vpn.state = VpnState::Off;
+            f.vpn.error = None;
+            f.vpn.org = None;
+            f.vpn.servers.clear();
+            return (200, json!(f.vpn), event("vpn", &json!(f.vpn)));
         }
         ("GET", "/v1/tunnels") => return (200, json!({"tunnels":f.tunnels}), None),
         ("GET", "/v1/foreground") => return (200, json!({"tunnels":f.foreground}), None),

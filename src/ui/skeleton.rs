@@ -164,6 +164,19 @@ pub fn view(s: &State, k: &Kit) -> El {
             .child(bar(k, CONTROL))
             .child(bar(k, CONTROL))
             .child(bar(k, CONTROL)),
+        Page::Vpn => col()
+            .gap(XL)
+            .child(bar(k, CONTROL))
+            .child(
+                col()
+                    .equal_columns(if s.compact { 2 } else { 4 })
+                    .w_full()
+                    .gap(LG)
+                    .children((0..4).map(|_| bar(k, CONTROL))),
+            )
+            .child(bar(k, RULE))
+            .child(bar(k, XL))
+            .children((0..4).map(|_| bar(k, CONTROL))),
         Page::Logs => col()
             .gap(LG)
             .child(
