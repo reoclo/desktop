@@ -62,7 +62,11 @@ for theme in light dark; do
   done
   "$app" --fixture --at 1 --screen panel --state vpn-busy --theme "$theme" --crop menu-panel \
     --snap "snapshots/panel-vpn-busy-$theme.png" --tree "snapshots/panel-vpn-busy-$theme.json"
-  for state in vpn-on vpn-error vpn-helper-without-mesh; do
+  for state in vpn-orgs vpn-orgs-on; do
+    "$app" --fixture --at 1 --screen vpn --state "$state" --theme "$theme" \
+      --snap "snapshots/vpn-$state-$theme.png" --tree "snapshots/vpn-$state-$theme.json"
+  done
+  for state in vpn-on vpn-error vpn-helper-without-mesh vpn-orgs; do
     for size in 760x620 390x844; do
       "$app" --fixture --at 1 --screen vpn --state "$state" --theme "$theme" --size "$size" \
         --snap "snapshots/vpn-$state-$size-$theme.png" --tree "snapshots/vpn-$state-$size-$theme.json"

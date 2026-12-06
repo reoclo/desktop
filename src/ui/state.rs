@@ -116,6 +116,9 @@ pub struct State {
     pub via: String,
     pub open_select: Option<String>,
     pub org_picker: ComboboxState,
+    /// The organization chosen on the VPN page. Empty until the person chooses one.
+    pub vpn_org: String,
+    pub vpn_org_picker: ComboboxState,
     pub server_picker: ComboboxState,
     pub port_picker: ComboboxState,
     pub kind_picker: ComboboxState,
@@ -226,6 +229,8 @@ impl Default for State {
             via: "reoclo".into(),
             open_select: None,
             org_picker: ComboboxState::default(),
+            vpn_org: String::new(),
+            vpn_org_picker: ComboboxState::default(),
             server_picker: ComboboxState::default(),
             port_picker: ComboboxState::default(),
             kind_picker: ComboboxState::default(),

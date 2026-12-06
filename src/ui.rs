@@ -74,7 +74,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         ViewState::Loaded | ViewState::Empty => match s.page {
             Page::Hosts => hosts::view(s, &k),
             Page::Certificates => certificates::view(s, &k),
-            Page::Vpn => vpn::view(s, &k),
+            Page::Vpn => vpn::view(s, &k, &mut layer),
             Page::Settings => settings::view(s, &k, &mut layer),
             Page::Tunnels => tunnels::view(s, &k),
             Page::Logs => logs::view(s, &k, &mut layer),

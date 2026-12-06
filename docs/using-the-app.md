@@ -26,7 +26,7 @@ The header shows how many tunnels are active and the combined traffic of the las
 
 ## The VPN
 
-The VPN page connects this Mac to your organization's private network through the daemon. The switch turns it on for the current organization, and the first time the daemon enrolls this Mac as a device. The page shows the device name and address, then a table of servers with each private address, whether the link is direct or relayed, the last handshake and the link's health. Healthy means a handshake in the last five minutes. The first row of the menu-bar panel has the same switch, with the address and how many servers are healthy.
+The VPN page connects this Mac to your organization's private network through the daemon. The switch turns it on for your organization, and the first time the daemon enrolls this Mac as a device. If you belong to more than one organization, the page has an Organization picker that sets which organization's network this Mac joins. It starts on the organization the app is using, and it is locked while the VPN is on or connecting, so turn the VPN off to change it. The panel's switch joins the same organization. The page shows the device name and address, then a table of servers with each private address, whether the link is direct or relayed, the last handshake and the link's health. Healthy means a handshake in the last five minutes. The first row of the menu-bar panel has the same switch, with the address and how many servers are healthy.
 
 The VPN needs the Reoclo helper set up for it. When it is not, the page offers Set up helper, which asks for an administrator password. A daemon from a CLI older than the VPN has no VPN routes, so the page asks you to update the CLI and the panel hides its VPN row.
 

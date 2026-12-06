@@ -361,3 +361,133 @@ fn the_fake_daemon_serves_the_routes_and_the_event() {
         .unwrap_err();
     assert!(missing.to_string().contains("org is required"));
 }
+
+fn choose_organization(rt: &mut Runtime<State>, slug: &str) {
+    click(rt, "vpn-org-trigger");
+    for _ in 0..30 {
+        rt.frame(1.0 / 60.0);
+    }
+    click(rt, &format!("vpn-org-option-{slug}"));
+}
+
+#[test]
+fn one_organization_leaves_the_page_without_a_picker() {
+    let rt = page("vpn-off");
+    assert!(!has_key(&rt, "vpn-organization"));
+    assert!(shows(&rt, "Not set"), "the Organization fact stays");
+    assert!(!has_key(&page("vpn-on"), "vpn-organization"));
+}
+
+#[test]
+fn several_organizations_add_a_picker_in_place_of_the_organization_fact() {
+    let rt = page("vpn-orgs");
+    assert!(has_key(&rt, "vpn-organization"));
+    assert!(has_key(&rt, "vpn-org-trigger"));
+    assert!(!shows(&rt, "Not set"), "the picker stands in for the fact");
+}
+
+#[test]
+fn the_switch_joins_the_app_organization_until_another_is_chosen() {
+    let mut rt = page("vpn-orgs");
+    click(&mut rt, "vpn-toggle");
+    assert_eq!(
+        rt.state.outbox.pop().unwrap().body,
+        Some(json!({"org": "demo"}))
+    );
+}
+
+#[test]
+fn choosing_an_organization_sets_the_one_the_switch_joins() {
+    let mut rt = page("vpn-orgs");
+    choose_organization(&mut rt, "acme-platform");
+    assert_eq!(rt.state.vpn_org, "acme-platform");
+    assert_eq!(
+        rt.state.org, "demo",
+        "the Add tunnel organization is separate"
+    );
+    click(&mut rt, "vpn-toggle");
+    let sent = rt.state.outbox.pop().unwrap();
+    assert_eq!(sent.path, "/v1/vpn/up");
+    assert_eq!(sent.body, Some(json!({"org": "acme-platform"})));
+}
+
+#[test]
+fn the_panel_switch_joins_the_chosen_organization_too() {
+    let mut state = State::fixture("panel", "vpn-orgs").unwrap();
+    state.vpn_org = "staging-lab".into();
+    let mut rt = runtime(state, (340.0, 620.0));
+    click(&mut rt, "panel-vpn-toggle");
+    assert_eq!(
+        rt.state.outbox.pop().unwrap().body,
+        Some(json!({"org": "staging-lab"}))
+    );
+}
+
+#[test]
+fn a_chosen_organization_that_left_the_list_is_not_sent() {
+    let mut state = State::fixture("vpn", "vpn-orgs").unwrap();
+    state.vpn_org = "gone".into();
+    state.vpn_toggle();
+    assert_eq!(
+        state.outbox.pop().unwrap().body,
+        Some(json!({"org": "demo"}))
+    );
+}
+
+#[test]
+fn the_picker_is_locked_while_the_vpn_is_on_or_connecting() {
+    for vpn_state in [VpnState::On, VpnState::Connecting] {
+        let mut state = State::fixture("vpn", "vpn-orgs-on").unwrap();
+        state.model.vpn.as_mut().unwrap().state = vpn_state;
+        let mut rt = runtime(state, (1100.0, 760.0));
+        assert!(shows(&rt, "Turn the VPN off to change organization."));
+        click(&mut rt, "vpn-org-trigger");
+        for _ in 0..30 {
+            rt.frame(1.0 / 60.0);
+        }
+        assert!(!has_key(&rt, "vpn-org-option-staging-lab"), "{vpn_state:?}");
+        assert_eq!(rt.state.vpn_org, "", "{vpn_state:?}");
+    }
+}
+
+#[test]
+fn the_picker_unlocks_when_the_vpn_goes_off_and_keeps_the_organization_in_use() {
+    let mut state = State::fixture("vpn", "vpn-orgs-on").unwrap();
+    state.vpn_org = "acme-platform".into();
+    state.apply_event(
+        "vpn",
+        r#"{"state":"off","org":null,"servers":[],"helper":{"installed":true,"mesh":true}}"#,
+    );
+    let mut rt = runtime(state, (1100.0, 760.0));
+    assert!(!shows(&rt, "Turn the VPN off to change organization."));
+    choose_organization(&mut rt, "staging-lab");
+    assert_eq!(rt.state.vpn_org, "staging-lab");
+    click(&mut rt, "vpn-toggle");
+    assert_eq!(
+        rt.state.outbox.pop().unwrap().body,
+        Some(json!({"org": "staging-lab"}))
+    );
+}
+
+#[test]
+fn an_error_retries_in_the_organization_that_failed() {
+    let mut state = State::fixture("vpn", "vpn-error").unwrap();
+    state.org = "demo".into();
+    state.orgs.push(reoclo_desktop::model::Org {
+        id: "acme-platform".into(),
+        slug: "acme-platform".into(),
+        name: "Acme platform team".into(),
+    });
+    state.model.vpn.as_mut().unwrap().org = Some("acme-platform".into());
+    state.vpn_toggle();
+    assert_eq!(
+        state.outbox.pop().unwrap().body,
+        Some(json!({"org": "acme-platform"}))
+    );
+}
+
+#[test]
+fn the_picker_fits_a_narrow_window() {
+    let rt = runtime(State::fixture("vpn", "vpn-orgs").unwrap(), (390.0, 844.0));
+    assert!(has_key(&rt, "vpn-org-trigger"));
+}

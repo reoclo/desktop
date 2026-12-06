@@ -1,11 +1,15 @@
 mod servers;
-use super::{State, primitives::*};
+use super::{
+    State,
+    form::controls::{Picker, picker},
+    primitives::*,
+};
 use crate::{
     model::{Vpn, VpnRefusal, VpnState},
     theme::*,
 };
 use rune::{El, ScrollSpec, col, el, row, text};
-use rune_kit::{Button, Kit, Switch};
+use rune_kit::{Button, ComboboxOption, Kit, Switch};
 
 /// What the VPN page and the panel's VPN row have to say, from the daemon's status and last refusal.
 pub(super) enum Mode<'a> {
@@ -64,14 +68,24 @@ impl State {
         self.pending.contains("/v1/vpn/up") || self.pending.contains("/v1/vpn/down")
     }
 
-    /// Turns the VPN on for the current organization, or off.
+    /// The organization the switch joins: the one chosen on the VPN page, else the one the daemon
+    /// last tried, else the app's current organization. A choice no longer in the list is dropped.
+    pub(super) fn vpn_org_choice(&self) -> &str {
+        let chosen = self.orgs.iter().find(|org| org.slug == self.vpn_org);
+        chosen
+            .map(|org| org.slug.as_str())
+            .or_else(|| self.model.vpn.as_ref().and_then(|vpn| vpn.org.as_deref()))
+            .unwrap_or(&self.org)
+    }
+
+    /// Turns the VPN on for the chosen organization, or off.
     pub fn vpn_toggle(&mut self) {
         if self.model.vpn.as_ref().is_some_and(Vpn::wanted) {
             self.request("POST", "/v1/vpn/down", Some(serde_json::json!({})));
-        } else if self.org.is_empty() {
+        } else if self.vpn_org_choice().is_empty() {
             self.error = Some("No organization is available for the VPN yet.".into());
         } else {
-            let body = serde_json::json!({ "org": self.org });
+            let body = serde_json::json!({ "org": self.vpn_org_choice() });
             self.request("POST", "/v1/vpn/up", Some(body));
         }
     }
@@ -120,7 +134,7 @@ pub(super) fn switch(vpn: &Vpn, s: &State, k: &Kit) -> El {
         .build(k)
 }
 
-pub fn view(s: &State, k: &Kit) -> El {
+pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let mut body = col()
         .w_full()
         .max_w(CONTENT_MAX)
@@ -128,7 +142,7 @@ pub fn view(s: &State, k: &Kit) -> El {
         .gap(XL);
     match s.vpn_mode() {
         Mode::Loading => return super::skeleton::view(s, k),
-        Mode::Ready(vpn) => body = ready(body, vpn, s, k),
+        Mode::Ready(vpn) => body = ready(body, vpn, s, k, layer),
         mode => {
             body = body.child(title("VPN", None, k));
             if let Some(error) = s.error.as_ref().filter(|_| s.modal.is_none()) {
@@ -158,7 +172,61 @@ fn summary(vpn: &Vpn) -> &'static str {
     }
 }
 
-fn ready(mut body: El, vpn: &Vpn, s: &State, k: &Kit) -> El {
+/// Which organization's mesh this Mac joins, for a person in more than one. The daemon runs one
+/// VPN at a time, so the choice is locked while it is on or connecting.
+fn organization(vpn: &Vpn, s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
+    let options: Vec<_> = s
+        .orgs
+        .iter()
+        .map(|org| {
+            let mut option = ComboboxOption::new(&org.slug, &org.slug);
+            option.detail = org.name.clone();
+            option
+        })
+        .collect();
+    let locked = vpn.wanted();
+    let current = if locked {
+        vpn.org.as_deref().unwrap_or_default()
+    } else {
+        s.vpn_org_choice()
+    };
+    let control = picker(
+        Picker {
+            key: "vpn-org",
+            label: "Organization",
+            placeholder: "Choose an organization",
+            search: "Search organizations",
+            options: &options,
+            current: Some(current).filter(|slug| !slug.is_empty()),
+            disabled: locked || s.vpn_pending(),
+            width: FORM_COLUMN,
+        },
+        &s.vpn_org_picker,
+        |s: &mut State| &mut s.vpn_org_picker,
+        |s: &mut State, slug, _| {
+            s.vpn_org = slug.into();
+            s.vpn_org_picker.close();
+        },
+        k,
+        layer,
+    );
+    let mut block = col()
+        .key("vpn-organization")
+        .w(FORM_COLUMN)
+        .gap(XS)
+        .child(text("Organization").font(LABEL).color(k.c.text_muted))
+        .child(control);
+    if locked {
+        block = block.child(
+            text("Turn the VPN off to change organization.")
+                .font(LABEL)
+                .color(k.c.text_muted),
+        );
+    }
+    block
+}
+
+fn ready(mut body: El, vpn: &Vpn, s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
     let header = row()
         .w_full()
         .center_y()
@@ -187,22 +255,29 @@ fn ready(mut body: El, vpn: &Vpn, s: &State, k: &Kit) -> El {
     } else if let Some(error) = s.error.as_ref().filter(|_| s.modal.is_none()) {
         body = body.child(alert(error, k));
     }
+    let several = s.orgs.len() > 1;
+    if several {
+        body = body.child(organization(vpn, s, k, layer));
+    }
     let device = vpn.device.as_ref();
     let reached = match (vpn.state, vpn.servers.len()) {
         (VpnState::On, 0) => "No servers yet".to_owned(),
         (VpnState::On, total) => format!("{} of {total} healthy", vpn.healthy()),
         _ => "None".to_owned(),
     };
+    let mut facts = col()
+        .equal_columns(if s.compact { 2 } else { 4 })
+        .gap(LG)
+        .w_full();
+    if !several {
+        facts = facts.child(field(
+            "Organization",
+            vpn.org.as_deref().unwrap_or("Not set"),
+            k,
+        ));
+    }
     body.child(
-        col()
-            .equal_columns(if s.compact { 2 } else { 4 })
-            .gap(LG)
-            .w_full()
-            .child(field(
-                "Organization",
-                vpn.org.as_deref().unwrap_or("Not set"),
-                k,
-            ))
+        facts
             .child(field(
                 "Device",
                 device.map_or("Not set", |d| d.name.as_str()),

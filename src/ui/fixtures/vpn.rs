@@ -1,8 +1,25 @@
 use super::State;
-use crate::model::{Vpn, VpnRefusal, VpnServer, VpnState};
+use crate::model::{Org, Vpn, VpnRefusal, VpnServer, VpnState};
+
+/// Two more organizations beside the demo one, for a person who belongs to several.
+fn more_orgs(s: &mut State) {
+    s.orgs.extend([
+        Org {
+            id: "acme-platform".into(),
+            slug: "acme-platform".into(),
+            name: "Acme platform team".into(),
+        },
+        Org {
+            id: "staging-lab".into(),
+            slug: "staging-lab".into(),
+            name: "Staging lab".into(),
+        },
+    ]);
+}
 
 /// The VPN review states. `--screen vpn` shows the VPN on unless the state names another, and the
-/// `vpn-*` states put the same status in the panel. Other fixtures carry no VPN.
+/// `vpn-*` states put the same status in the panel. `vpn-orgs` and `vpn-orgs-on` add organizations
+/// for the picker. Other fixtures carry no VPN.
 pub(super) fn apply(s: &mut State, page: &str, case: &str, mut vpn: Vpn, servers: Vec<VpnServer>) {
     let mode = match case.strip_prefix("vpn-") {
         Some(mode) => mode,
@@ -15,6 +32,13 @@ pub(super) fn apply(s: &mut State, page: &str, case: &str, mut vpn: Vpn, servers
     };
     match mode {
         "off" => {}
+        "orgs" => more_orgs(s),
+        "orgs-on" => {
+            more_orgs(s);
+            vpn.state = VpnState::On;
+            vpn.org = Some("acme-platform".into());
+            vpn.servers = servers;
+        }
         "connecting" => {
             vpn.state = VpnState::Connecting;
             vpn.org = Some("demo".into());
