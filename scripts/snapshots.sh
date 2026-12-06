@@ -55,7 +55,7 @@ for theme in light dark; do
       --snap "snapshots/panel-$state-$theme.png" --tree "snapshots/panel-$state-$theme.json"
   done
   for screen in vpn panel; do
-    for state in vpn-off vpn-connecting vpn-on vpn-error vpn-helper-without-mesh vpn-helper-missing vpn-not-signed-in vpn-unsupported vpn-old-daemon; do
+    for state in vpn-off vpn-connecting vpn-on vpn-error vpn-removed vpn-relay-warning vpn-helper-without-mesh vpn-helper-missing vpn-not-signed-in vpn-unsupported vpn-old-daemon; do
       "$app" --fixture --at 1 --screen "$screen" --state "$state" --theme "$theme" $(crop_for "$screen") \
         --snap "snapshots/$screen-$state-$theme.png" --tree "snapshots/$screen-$state-$theme.json"
     done
@@ -66,7 +66,7 @@ for theme in light dark; do
     "$app" --fixture --at 1 --screen vpn --state "$state" --theme "$theme" \
       --snap "snapshots/vpn-$state-$theme.png" --tree "snapshots/vpn-$state-$theme.json"
   done
-  for state in vpn-on vpn-error vpn-helper-without-mesh vpn-orgs; do
+  for state in vpn-on vpn-error vpn-removed vpn-relay-warning vpn-helper-without-mesh vpn-orgs; do
     for size in 760x620 390x844; do
       "$app" --fixture --at 1 --screen vpn --state "$state" --theme "$theme" --size "$size" \
         --snap "snapshots/vpn-$state-$size-$theme.png" --tree "snapshots/vpn-$state-$size-$theme.json"

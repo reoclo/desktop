@@ -96,6 +96,31 @@ fn a_sparse_or_newer_status_still_decodes() {
 }
 
 #[test]
+fn a_removed_status_decodes_and_an_unknown_state_falls_back_to_off() {
+    let removed: Vpn = serde_json::from_str(
+        r#"{"state":"removed","error":"This device was removed from the mesh.","servers":[]}"#,
+    )
+    .unwrap();
+    assert_eq!(removed.state, VpnState::Removed);
+    assert_eq!(
+        removed.error.as_deref(),
+        Some("This device was removed from the mesh.")
+    );
+    let unknown: Vpn = serde_json::from_str(r#"{"state":"hibernating","error":"later"}"#).unwrap();
+    assert_eq!(unknown.state, VpnState::Off);
+    assert_eq!(unknown.warning(), None);
+    let mut state = State::fixture("vpn", "vpn-on").unwrap();
+    state.apply_event(
+        "vpn",
+        r#"{"state":"hibernating","helper":{"installed":true,"mesh":true}}"#,
+    );
+    assert_eq!(state.error, None);
+    let rt = runtime(state, (1100.0, 760.0));
+    assert!(has_key(&rt, "vpn-toggle"));
+    assert!(!has_key(&rt, "vpn-warning"));
+}
+
+#[test]
 fn a_connecting_vpn_counts_as_wanted_and_an_error_does_not() {
     let wanted = |state: &str| {
         serde_json::from_str::<Vpn>(&format!(r#"{{"state":"{state}"}}"#))
@@ -106,6 +131,7 @@ fn a_connecting_vpn_counts_as_wanted_and_an_error_does_not() {
     assert!(wanted("connecting"));
     assert!(!wanted("off"));
     assert!(!wanted("error"));
+    assert!(!wanted("removed"));
 }
 
 #[test]
@@ -163,6 +189,74 @@ fn an_error_leaves_the_switch_off_so_it_retries() {
     let mut rt = page("vpn-error");
     click(&mut rt, "vpn-toggle");
     assert_eq!(rt.state.outbox.pop().unwrap().path, "/v1/vpn/up");
+}
+
+const REMOVED: &str =
+    "This Mac was removed from your organization's network. Turn the VPN on to add it again.";
+const RELAY: &str = "The relay did not answer. Servers reached directly still work.";
+
+#[test]
+fn a_removed_mac_shows_as_off_with_one_line_saying_so_and_the_switch_adds_it_again() {
+    let mut rt = page("vpn-removed");
+    assert!(shows(&rt, REMOVED));
+    assert!(has_key(&rt, "vpn-warning"));
+    assert!(!has_key(&rt, "vpn-error"), "it is not a failure");
+    assert!(!shows(&rt, "The connection did not come up."));
+    assert!(
+        !shows(&rt, "reoclo vpn up"),
+        "the daemon's wording is not shown"
+    );
+    assert!(shows(&rt, "Off") && !shows(&rt, "On"));
+    click(&mut rt, "vpn-toggle");
+    let sent = rt.state.outbox.pop().unwrap();
+    assert_eq!(sent.path, "/v1/vpn/up");
+    assert_eq!(sent.body, Some(json!({"org": "demo"})));
+    let mut rt = panel("vpn-removed");
+    assert!(shows(&rt, REMOVED));
+    assert!(!has_key(&rt, "panel-vpn-reach"));
+    click(&mut rt, "panel-vpn-toggle");
+    assert_eq!(rt.state.outbox.pop().unwrap().path, "/v1/vpn/up");
+}
+
+#[test]
+fn the_removed_line_goes_when_the_vpn_is_turned_on_again() {
+    let mut state = State::fixture("vpn", "vpn-removed").unwrap();
+    state.apply_event("vpn", STATUS);
+    let rt = runtime(state, (1100.0, 760.0));
+    assert!(!has_key(&rt, "vpn-warning"));
+    assert!(!shows(&rt, REMOVED));
+}
+
+#[test]
+fn a_relay_problem_with_the_vpn_on_is_a_warning_and_not_the_error_state() {
+    let mut rt = page("vpn-relay-warning");
+    assert!(shows(&rt, RELAY));
+    assert!(has_key(&rt, "vpn-warning"));
+    assert!(!has_key(&rt, "vpn-error"));
+    assert!(!shows(&rt, "The connection did not come up."));
+    assert!(shows(
+        &rt,
+        "This Mac reaches your servers by their private addresses."
+    ));
+    assert!(!shows(&rt, "Error"));
+    assert!(shows(&rt, "1 of 4 healthy"));
+    assert!(
+        shows(&rt, "staging-1") && shows(&rt, "Stale"),
+        "relayed servers keep their health"
+    );
+    click(&mut rt, "vpn-toggle");
+    assert_eq!(rt.state.outbox.pop().unwrap().path, "/v1/vpn/down");
+    let rt = panel("vpn-relay-warning");
+    assert!(shows(&rt, RELAY));
+    assert!(shows(&rt, "1 of 4 servers healthy"));
+    assert!(shows(&rt, "demo 100.80.0.3"));
+}
+
+#[test]
+fn a_vpn_that_is_on_without_an_error_has_no_warning() {
+    assert!(!has_key(&page("vpn-on"), "vpn-warning"));
+    assert!(!has_key(&panel("vpn-on"), "panel-vpn-warning"));
+    assert!(has_key(&panel("vpn-relay-warning"), "panel-vpn-warning"));
 }
 
 #[test]

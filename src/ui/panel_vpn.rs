@@ -22,22 +22,25 @@ pub fn view(s: &State, k: &Kit) -> Option<El> {
             labeled_mark(state_tone(vpn.state), state_label(vpn.state), k),
             detail(vpn, k),
             switch(vpn, s, k).key("panel-vpn-toggle"),
-            reached(vpn, k),
+            reached(vpn, k)
+                .into_iter()
+                .chain(vpn.warning().map(|message| caution(message, k)))
+                .collect(),
         ),
         Mode::NotSignedIn => (
             labeled_mark(Tone::Inactive, "Off", k),
             text("Signed out").font(HINT).color(k.c.text_muted).px(XS),
             rune::el(),
-            Some(note("Sign in to use the VPN.", k.c.warning.fg)),
+            vec![note("Sign in to use the VPN.", k.c.warning.fg)],
         ),
         _ => (
             labeled_mark(Tone::Inactive, "Off", k),
             text("Needs setup").font(HINT).color(k.c.text_muted).px(XS),
             setup(k),
-            Some(note(
+            vec![note(
                 "The Reoclo helper needs setting up for the VPN.",
                 k.c.warning.fg,
-            )),
+            )],
         ),
     };
     let mut item = col().key("panel-vpn").w_full().child(
@@ -58,8 +61,8 @@ pub fn view(s: &State, k: &Kit) -> Option<El> {
             .child(detail.grow(1.0).min_w(0.0))
             .child(row().w(PANEL_ACTION).justify_end().center_y().child(action)),
     );
-    if let Some(second) = second {
-        item = item.child(second);
+    for line in second {
+        item = item.child(line);
     }
     Some(item)
 }
@@ -116,8 +119,23 @@ fn reached(vpn: &Vpn, k: &Kit) -> Option<El> {
             vpn.error.as_deref().unwrap_or("The VPN stopped."),
             k.c.danger.fg,
         )),
-        VpnState::Off | VpnState::Connecting => None,
+        VpnState::Off | VpnState::Removed | VpnState::Connecting => None,
     }
+}
+
+/// A problem the VPN works through, or the Mac's removal. It wraps, since its end may be the part
+/// that says what to do.
+fn caution(message: &str, k: &Kit) -> El {
+    text(message)
+        .key("panel-vpn-warning")
+        .font(HINT)
+        .color(k.c.warning.fg)
+        .wrap()
+        .selectable(true)
+        .w_full()
+        .min_w(0.0)
+        .pl(LG)
+        .pb(XS)
 }
 
 /// The helper is set up in the main window, where the confirmation and its password prompt fit.

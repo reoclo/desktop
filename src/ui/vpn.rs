@@ -116,7 +116,7 @@ impl State {
 
 pub(super) fn state_tone(state: VpnState) -> Tone {
     match state {
-        VpnState::Off => Tone::Inactive,
+        VpnState::Off | VpnState::Removed => Tone::Inactive,
         VpnState::Connecting => Tone::Info,
         VpnState::On => Tone::Success,
         VpnState::Error => Tone::Danger,
@@ -125,7 +125,7 @@ pub(super) fn state_tone(state: VpnState) -> Tone {
 
 pub(super) fn state_label(state: VpnState) -> &'static str {
     match state {
-        VpnState::Off => "Off",
+        VpnState::Off | VpnState::Removed => "Off",
         VpnState::Connecting => "Connecting",
         VpnState::On => "On",
         VpnState::Error => "Error",
@@ -172,7 +172,7 @@ pub fn view(s: &State, k: &Kit, layer: &mut Vec<El>) -> El {
 
 fn summary(vpn: &Vpn) -> &'static str {
     match vpn.state {
-        VpnState::Off => "Reach your servers by their private addresses.",
+        VpnState::Off | VpnState::Removed => "Reach your servers by their private addresses.",
         VpnState::Connecting => "Setting up the connection to your servers.",
         VpnState::On => "This Mac reaches your servers by their private addresses.",
         VpnState::Error => "The connection did not come up.",
@@ -261,6 +261,9 @@ fn ready(mut body: El, vpn: &Vpn, s: &State, k: &Kit, layer: &mut Vec<El>) -> El
         body = body.child(alert(message, k).key("vpn-error"));
     } else if let Some(error) = s.error.as_ref().filter(|_| s.modal.is_none()) {
         body = body.child(alert(error, k));
+    }
+    if let Some(message) = vpn.warning() {
+        body = body.child(warning(message, k).key("vpn-warning"));
     }
     let several = s.orgs.len() > 1;
     if several {
