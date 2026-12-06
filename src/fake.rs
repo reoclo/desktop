@@ -26,6 +26,12 @@ pub struct Fixture {
     pub ports: Vec<Port>,
     #[serde(default)]
     pub settings: Settings,
+    /// The VPN as the daemon serves it. It starts off.
+    #[serde(default)]
+    pub vpn: Vpn,
+    /// What the VPN reaches once it is on.
+    #[serde(default)]
+    pub vpn_servers: Vec<VpnServer>,
 }
 
 impl Fixture {

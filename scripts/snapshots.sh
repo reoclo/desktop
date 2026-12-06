@@ -11,7 +11,7 @@ app=./target/debug/reoclo-desktop
 # The panel's window fits its content, so a panel capture crops to the panel rather than the
 # launch canvas, and records the height the panel opens at.
 crop_for() { if [[ $1 == panel ]]; then echo "--crop menu-panel"; fi; }
-for screen in tunnels logs add hosts certificates settings panel; do
+for screen in tunnels logs add hosts certificates vpn settings panel; do
   for state in loaded loading empty terminal offline signed-out device-code error; do
     for theme in light dark; do
       name="$screen-$state-$theme"
@@ -53,6 +53,24 @@ for theme in light dark; do
   for state in busy quiet failure; do
     "$app" --fixture --at 1 --screen panel --state "$state" --theme "$theme" --crop menu-panel \
       --snap "snapshots/panel-$state-$theme.png" --tree "snapshots/panel-$state-$theme.json"
+  done
+  for screen in vpn panel; do
+    for state in vpn-off vpn-connecting vpn-on vpn-error vpn-helper-without-mesh vpn-helper-missing vpn-not-signed-in vpn-unsupported vpn-old-daemon; do
+      "$app" --fixture --at 1 --screen "$screen" --state "$state" --theme "$theme" $(crop_for "$screen") \
+        --snap "snapshots/$screen-$state-$theme.png" --tree "snapshots/$screen-$state-$theme.json"
+    done
+  done
+  "$app" --fixture --at 1 --screen panel --state vpn-busy --theme "$theme" --crop menu-panel \
+    --snap "snapshots/panel-vpn-busy-$theme.png" --tree "snapshots/panel-vpn-busy-$theme.json"
+  for state in vpn-orgs vpn-orgs-on; do
+    "$app" --fixture --at 1 --screen vpn --state "$state" --theme "$theme" \
+      --snap "snapshots/vpn-$state-$theme.png" --tree "snapshots/vpn-$state-$theme.json"
+  done
+  for state in vpn-on vpn-error vpn-helper-without-mesh vpn-orgs; do
+    for size in 760x620 390x844; do
+      "$app" --fixture --at 1 --screen vpn --state "$state" --theme "$theme" --size "$size" \
+        --snap "snapshots/vpn-$state-$size-$theme.png" --tree "snapshots/vpn-$state-$size-$theme.json"
+    done
   done
   for size in 1100x760 1920x1080; do
     "$app" --fixture --at 1 --screen tunnels --state busy --size "$size" --theme "$theme" \

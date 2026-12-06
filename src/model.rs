@@ -1,6 +1,8 @@
 mod tunnel;
+mod vpn;
 use serde::{Deserialize, Serialize};
 pub use tunnel::{TunnelState, TunnelTraffic, TunnelView};
+pub use vpn::{LinkHealth, Vpn, VpnDevice, VpnHelper, VpnRefusal, VpnServer, VpnState};
 
 /// What the menu bar item shows.
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq)]

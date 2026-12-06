@@ -192,6 +192,7 @@ impl State {
 
     pub fn close_pickers(&mut self) {
         self.org_picker.close();
+        self.vpn_org_picker.close();
         self.server_picker.close();
         self.port_picker.close();
         self.kind_picker.close();

@@ -6,6 +6,13 @@ pub enum Fault {
     SignedOut(String),
     /// The daemon may have acted, but no reply came back.
     Lost(String),
+    /// The daemon refused with a code, which only some routes act on. Anywhere else it reads as `Error(text)`.
+    Refused {
+        status: u16,
+        code: String,
+        message: String,
+        text: String,
+    },
     Error(String),
 }
 
@@ -26,6 +33,17 @@ impl From<Error> for Fault {
             Error::Api {
                 state: Some(state), ..
             } if state == "needs_sign_in" => Self::SignedOut(message),
+            Error::Api {
+                status,
+                code,
+                message: detail,
+                ..
+            } => Self::Refused {
+                status,
+                code,
+                message: detail,
+                text: message,
+            },
             _ => Self::Error(message),
         }
     }

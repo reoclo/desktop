@@ -28,6 +28,7 @@ impl State {
                 _ => {}
             },
             "tunnel" => self.link_check_tunnel(),
+            "vpn" => self.vpn_refusal = None,
             _ => {}
         }
         self.sync_tray();

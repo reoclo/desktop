@@ -84,6 +84,12 @@ pub fn confirmations(s: &State, k: &Kit, layer: &mut Vec<El>) {
             "Set up helper",
             false,
         ),
+        "vpn-setup" => (
+            "Set up the VPN helper?",
+            "macOS will ask for administrator approval to update the Reoclo helper so it can run the VPN. The helper only manages Reoclo's own network interface and routes.",
+            "Set up helper",
+            false,
+        ),
         "trust" => (
             "Trust local certificate authority?",
             "The daemon will ask macOS to trust its local CA for Reoclo hostnames.",
@@ -163,7 +169,7 @@ pub fn confirmations(s: &State, k: &Kit, layer: &mut Vec<El>) {
             "untrust" => s.request("POST", "/v1/ca/untrust", None),
             "start" => s.run_system(SystemAction::InstallDaemon),
             "open-link" => s.confirm_link(),
-            "setup" => {
+            "setup" | "vpn-setup" => {
                 let setup = s.helper_setup(s.relay_enabled());
                 s.run_system(SystemAction::SetupHosts(setup));
             }

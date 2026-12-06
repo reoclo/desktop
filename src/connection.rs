@@ -33,6 +33,7 @@ fn refresh(client: &Client, handles: &[AppHandle<State>]) {
         "/v1/approvals",
         "/v1/settings",
         "/v1/hosts",
+        "/v1/vpn",
     ] {
         let request = Request {
             method: "GET".into(),

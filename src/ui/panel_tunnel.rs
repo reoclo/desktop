@@ -61,7 +61,7 @@ fn line(l: Line, k: &Kit) -> El {
         )
 }
 
-fn note(message: &str, color: rune::Color) -> El {
+pub(super) fn note(message: &str, color: rune::Color) -> El {
     text(message)
         .font(HINT)
         .color(color)

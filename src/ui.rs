@@ -15,6 +15,7 @@ mod modal;
 mod onboarding;
 mod panel;
 mod panel_tunnel;
+mod panel_vpn;
 mod replies;
 mod settings;
 mod setup_flow;
@@ -28,6 +29,7 @@ mod tunnel_health;
 mod tunnel_rows;
 mod tunnels;
 mod updates;
+mod vpn;
 use crate::theme::{self, *};
 pub use connect_agents::AgentsStep;
 pub use first_run::FirstRun;
@@ -72,6 +74,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         ViewState::Loaded | ViewState::Empty => match s.page {
             Page::Hosts => hosts::view(s, &k),
             Page::Certificates => certificates::view(s, &k),
+            Page::Vpn => vpn::view(s, &k, &mut layer),
             Page::Settings => settings::view(s, &k, &mut layer),
             Page::Tunnels => tunnels::view(s, &k),
             Page::Logs => logs::view(s, &k, &mut layer),

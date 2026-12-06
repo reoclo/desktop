@@ -41,8 +41,10 @@ cargo run --bin reoclo-desktop -- \
   --snap snapshots/tunnels.png --tree snapshots/tunnels.json
 ```
 
-Screens: `tunnels`, `logs`, `add`, `edit`, `hosts`, `certificates`, `settings`, `panel`.
+Screens: `tunnels`, `logs`, `add`, `edit`, `hosts`, `certificates`, `vpn`, `settings`, `panel`.
 Data states: `loaded`, `loading`, `empty`, `terminal`, `offline`, `signed-out`, `device-code`, `error`. First-run states, with `--screen first-run`: `welcome`, `welcome-failed`, `link`, `installing`, `waiting`, `pairing`, `pairing-failed`, `pairing-helper`, `tools`, `tools-homebrew`, `tools-failed`, `ready`, `ready-agents`, `ready-connected` and `loading`. Update fixtures: `update-available`, `update-ready`, `update-error`, `update-disabled`.
+VPN fixtures work on `vpn` and `panel`: `vpn-off`, `vpn-connecting`, `vpn-on`, `vpn-error`, `vpn-helper-without-mesh`, `vpn-helper-missing`, `vpn-not-signed-in`, `vpn-unsupported` and `vpn-old-daemon`, which has no VPN routes. `vpn-orgs` and `vpn-orgs-on` add two more organizations to the VPN page, with the VPN off and on, to show the organization picker. `vpn-busy` adds the VPN row to the busy panel. On `vpn`, the other states show the VPN on, and no other fixture carries a VPN. The fake daemon serves `GET /v1/vpn`, `POST /v1/vpn/up` and `POST /v1/vpn/down`, and sends the `vpn` event after each change.
+
 Tunnel-state fixtures accept the daemon's twelve state names, and `--reduced-motion` forces reduced motion.
 
 Review fixtures include `traffic-all`, `traffic-selected`, `traffic-terminal` and `retrying` on Tunnels. `busy` adds ten saved tunnels and an approval to any screen, with one of those tunnels failed, while `quiet` and `failure` exercise the panel. Use `long` on Logs to exercise virtualization; its `filtered` and `paused` fixtures exercise the controls. Certificates supports `domain-valid` and `domain-invalid`. The snapshot script captures both themes at 1100 × 760 and 760 × 620. A 390 × 844 capture checks narrow content behavior.

@@ -20,14 +20,16 @@ pub enum Page {
     Logs,
     Hosts,
     Certificates,
+    Vpn,
     Settings,
 }
 impl Page {
-    pub const ALL: [Self; 5] = [
+    pub const ALL: [Self; 6] = [
         Self::Tunnels,
         Self::Logs,
         Self::Hosts,
         Self::Certificates,
+        Self::Vpn,
         Self::Settings,
     ];
     pub fn name(self) -> &'static str {
@@ -36,6 +38,7 @@ impl Page {
             Self::Logs => "Logs",
             Self::Hosts => "Hosts",
             Self::Certificates => "Certificates",
+            Self::Vpn => "VPN",
             Self::Settings => "Settings",
         }
     }
@@ -85,6 +88,8 @@ pub struct State {
     pub ca_path_error: Option<String>,
     pub error: Option<String>,
     pub notice: Option<String>,
+    /// Why the daemon refused the last VPN switch. A VPN status, reply or event clears it.
+    pub vpn_refusal: Option<VpnRefusal>,
     pub tray_error: Option<String>,
     pub modal: Option<String>,
     pub return_modal: Option<String>,
@@ -111,6 +116,9 @@ pub struct State {
     pub via: String,
     pub open_select: Option<String>,
     pub org_picker: ComboboxState,
+    /// The organization chosen on the VPN page. Empty until the person chooses one.
+    pub vpn_org: String,
+    pub vpn_org_picker: ComboboxState,
     pub server_picker: ComboboxState,
     pub port_picker: ComboboxState,
     pub kind_picker: ComboboxState,
@@ -200,6 +208,7 @@ impl Default for State {
             ca_path_error: None,
             error: None,
             notice: None,
+            vpn_refusal: None,
             tray_error: None,
             modal: None,
             return_modal: None,
@@ -220,6 +229,8 @@ impl Default for State {
             via: "reoclo".into(),
             open_select: None,
             org_picker: ComboboxState::default(),
+            vpn_org: String::new(),
+            vpn_org_picker: ComboboxState::default(),
             server_picker: ComboboxState::default(),
             port_picker: ComboboxState::default(),
             kind_picker: ComboboxState::default(),

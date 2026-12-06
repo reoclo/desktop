@@ -11,6 +11,19 @@ impl State {
 
     fn apply_response(&mut self, request: &Request, response: Result<Value, Fault>) {
         self.pending.remove(&request.path);
+        let response = match response {
+            Err(Fault::Refused {
+                status,
+                code,
+                message,
+                ..
+            }) if request.path.starts_with("/v1/vpn") => {
+                self.vpn_refused(status, code, message);
+                return;
+            }
+            Err(Fault::Refused { text, .. }) => Err(Fault::Error(text)),
+            other => other,
+        };
         match response {
             Ok(value) => {
                 if let Err(error) = self.accept(request, value) {
@@ -48,7 +61,9 @@ impl State {
                         self.phase = ViewState::SignedOut;
                         message
                     }
-                    Fault::Error(message) | Fault::Lost(message) => {
+                    Fault::Error(message)
+                    | Fault::Lost(message)
+                    | Fault::Refused { text: message, .. } => {
                         if request.path == "/v1/status"
                             || request.path == "/v1/tunnels" && request.method == "GET"
                         {
@@ -88,6 +103,10 @@ impl State {
                 self.remember_relay();
                 self.find_cli(false);
                 self.daemon_answered();
+            }
+            ("GET" | "POST", "/v1/vpn" | "/v1/vpn/up" | "/v1/vpn/down") => {
+                self.model.set_vpn(serde_json::from_value(value)?);
+                self.vpn_refusal = None;
             }
             ("GET", "/v1/foreground") => {
                 self.model.foreground = serde_json::from_value::<ForegroundList>(value)?.tunnels;

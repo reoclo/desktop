@@ -180,11 +180,16 @@ pub fn status(state: TunnelState, k: &Kit) -> El {
 
 /// A state's mark alone, for one-line rows. Its label is the accessible name and the tooltip.
 pub fn state_mark(state: TunnelState, k: &Kit) -> El {
+    labeled_mark(state_tone(state), state.label(), k)
+}
+
+/// A status mark alone. Its label is the accessible name and the tooltip.
+pub fn labeled_mark(tone: Tone, label: &str, k: &Kit) -> El {
     row()
         .role("img")
-        .label(state.label())
-        .help(state.label())
-        .child(mark(state_tone(state), k))
+        .label(label)
+        .help(label)
+        .child(mark(tone, k))
 }
 
 fn state_tone(state: TunnelState) -> Tone {

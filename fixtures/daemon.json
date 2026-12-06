@@ -31,6 +31,18 @@
   "approvals": [
     { "id": "approval-1", "agent": "Local coding agent", "action": "save_tunnel", "description": "Add api.prod-1.reoclo.localhost for port 8080", "status": "pending", "expires_at": "2026-11-09T08:10:00Z" }
   ],
+  "vpn": {
+    "state": "off", "error": null, "org": null,
+    "device": { "id": "6f1c2a52-7d0e-4c27-9a54-0b6a1f3d8e41", "name": "davids-macbook", "address": "100.80.0.3" },
+    "helper": { "installed": true, "mesh": true },
+    "servers": []
+  },
+  "vpn_servers": [
+    { "name": "prod-1", "address": "100.64.0.1", "relayed": false, "last_handshake_at": "2026-11-09T08:04:30Z", "health": "healthy" },
+    { "name": "staging-1", "address": "100.64.0.2", "relayed": true, "last_handshake_at": "2026-11-09T08:05:10Z", "health": "healthy" },
+    { "name": "bastion-1", "address": "100.64.0.3", "relayed": false, "last_handshake_at": "2026-11-09T07:41:02Z", "health": "stale" },
+    { "name": "db-replica-2", "address": "100.64.0.4", "relayed": true, "last_handshake_at": null, "health": "never" }
+  ],
   "orgs": [{ "id": "demo", "slug": "demo", "name": "Demo infrastructure" }],
   "servers": [
     { "id": "server-1", "name": "Production", "slug": "prod-1", "connection_type": "runner", "status": "online" },
