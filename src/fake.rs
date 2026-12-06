@@ -32,6 +32,10 @@ pub struct Fixture {
     /// What the VPN reaches once it is on.
     #[serde(default)]
     pub vpn_servers: Vec<VpnServer>,
+    /// Profiles with no session. A request naming one, or none while the active profile is one,
+    /// is answered 401 signed_out.
+    #[serde(default)]
+    pub signed_out: Vec<String>,
 }
 
 impl Fixture {
@@ -99,6 +103,13 @@ impl FakeDaemon {
 
     pub fn wait_for_subscriber(&self, timeout: Duration) -> Result<(), mpsc::RecvTimeoutError> {
         self.subscribed.recv_timeout(timeout)
+    }
+
+    /// Signs a profile out, as `reoclo logout` would.
+    pub fn sign_out(&self, profile: &str) {
+        if let Ok(mut state) = self.shared.lock() {
+            state.fixture.signed_out.push(profile.into());
+        }
     }
 }
 

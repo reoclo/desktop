@@ -57,7 +57,7 @@ pub(super) fn apply(s: &mut State, page: &str, case: &str, mut vpn: Vpn, servers
             vpn.helper.mesh = false;
         }
         "not-signed-in" => {
-            s.vpn_refusal = Some(refuse("not_signed_in", "Sign in to Reoclo first."));
+            s.vpn_refusal = Some(refuse("signed_out", "Sign in to Reoclo first."));
         }
         "unsupported" => {
             s.vpn_refusal = Some(refuse(

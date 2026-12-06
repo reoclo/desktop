@@ -78,26 +78,33 @@ impl State {
             .unwrap_or(&self.org)
     }
 
-    /// Turns the VPN on for the chosen organization, or off.
+    /// Turns the VPN on for the chosen organization, or off, under the app's profile.
     pub fn vpn_toggle(&mut self) {
         if self.model.vpn.as_ref().is_some_and(Vpn::wanted) {
-            self.request("POST", "/v1/vpn/down", Some(serde_json::json!({})));
+            let body = self.with_profile(serde_json::json!({}));
+            self.request("POST", "/v1/vpn/down", Some(body));
         } else if self.vpn_org_choice().is_empty() {
             self.error = Some("No organization is available for the VPN yet.".into());
         } else {
-            let body = serde_json::json!({ "org": self.vpn_org_choice() });
+            let body = self.with_profile(serde_json::json!({ "org": self.vpn_org_choice() }));
             self.request("POST", "/v1/vpn/up", Some(body));
         }
     }
 
-    /// A refusal of a VPN request. A 404 means the daemon has no VPN routes; any other
-    /// refusal is kept by its code, and the next status, reply or event clears it.
+    /// A refusal of a VPN request. A 404 means the daemon has no VPN routes; a 401 means the
+    /// profile has no session. Any other refusal is kept by its code, and the next status, reply
+    /// or event clears it.
     pub(super) fn vpn_refused(&mut self, status: u16, code: String, message: String) {
         if status == 404 {
             self.model.vpn_missing = true;
             self.model.vpn = None;
             self.vpn_refusal = None;
         } else {
+            let code = if status == 401 {
+                "signed_out".into()
+            } else {
+                code
+            };
             self.vpn_refusal = Some(VpnRefusal { code, message });
         }
     }
@@ -354,7 +361,7 @@ fn unavailable(mode: Mode<'_>, s: &State, k: &Kit) -> El {
             block = block.child(
                 row().child(
                     Button::new("Sign in")
-                        .on_press(|s: &mut State| s.request("POST", "/v1/auth/login", None))
+                        .on_press(State::sign_in)
                         .primary(k)
                         .key("vpn-sign-in"),
                 ),

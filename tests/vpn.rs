@@ -2,7 +2,7 @@ use reoclo_desktop::control::{self, Client};
 use reoclo_desktop::fake::FakeDaemon;
 use reoclo_desktop::model::{LinkHealth, Vpn, VpnState};
 use reoclo_desktop::reducer::Model;
-use reoclo_desktop::ui::{Fault, Request, State, view};
+use reoclo_desktop::ui::{Fault, Page, Request, State, ViewState, view};
 use rune::{Env, Runtime};
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -490,4 +490,308 @@ fn an_error_retries_in_the_organization_that_failed() {
 fn the_picker_fits_a_narrow_window() {
     let rt = runtime(State::fixture("vpn", "vpn-orgs").unwrap(), (390.0, 844.0));
     assert!(has_key(&rt, "vpn-org-trigger"));
+}
+
+fn asked(state: &State) -> Vec<String> {
+    state
+        .outbox
+        .iter()
+        .map(|sent| format!("{} {}", sent.method, sent.path))
+        .collect()
+}
+
+fn status(profile: Option<&str>) -> Value {
+    json!({"version": "0.125.0", "signed_in": true, "profile": profile})
+}
+
+fn pinned(profile: &str) -> State {
+    let mut state = State::fixture("vpn", "vpn-off").unwrap();
+    state.receive(&request("GET", "/v1/status"), Ok(status(Some(profile))));
+    state.outbox.clear();
+    state
+}
+
+#[test]
+fn the_app_pins_the_profile_the_daemon_reports_and_asks_for_the_vpn_under_it() {
+    let mut state = State::fixture("vpn", "vpn-off").unwrap();
+    state.receive(&request("GET", "/v1/status"), Ok(status(Some("prod"))));
+    assert_eq!(state.profile.as_deref(), Some("prod"));
+    let asked = asked(&state);
+    assert!(
+        asked.contains(&"GET /v1/vpn?profile=prod".to_owned()),
+        "{asked:?}"
+    );
+    assert!(
+        asked.contains(&"GET /v1/orgs?profile=prod".to_owned()),
+        "{asked:?}"
+    );
+}
+
+#[test]
+fn the_pin_stays_when_the_daemon_moves_to_another_profile() {
+    let mut state = pinned("prod");
+    state.receive(&request("GET", "/v1/status"), Ok(status(Some("local"))));
+    assert_eq!(state.profile.as_deref(), Some("prod"));
+    assert!(asked(&state).contains(&"GET /v1/vpn?profile=prod".to_owned()));
+}
+
+#[test]
+fn a_profile_with_an_unusual_name_is_encoded_in_the_query() {
+    let mut state = State::fixture("vpn", "vpn-off").unwrap();
+    state.receive(
+        &request("GET", "/v1/status"),
+        Ok(status(Some("my team/prod"))),
+    );
+    assert!(asked(&state).contains(&"GET /v1/vpn?profile=my%20team%2Fprod".to_owned()));
+}
+
+#[test]
+fn a_daemon_that_names_no_profile_gets_the_requests_it_always_did() {
+    let mut state = State::fixture("vpn", "vpn-off").unwrap();
+    state.receive(&request("GET", "/v1/status"), Ok(status(None)));
+    assert_eq!(state.profile, None);
+    let asked = asked(&state);
+    assert!(asked.contains(&"GET /v1/vpn".to_owned()), "{asked:?}");
+    assert!(asked.contains(&"GET /v1/orgs".to_owned()), "{asked:?}");
+}
+
+#[test]
+fn a_finished_sign_in_pins_the_profile_when_none_was_known() {
+    let mut state = State::fixture("vpn", "vpn-off").unwrap();
+    state.apply_event("auth", r#"{"status":"success","profile":"work"}"#);
+    assert_eq!(state.profile.as_deref(), Some("work"));
+    state.apply_event("auth", r#"{"status":"success","profile":"other"}"#);
+    assert_eq!(state.profile.as_deref(), Some("work"));
+}
+
+#[test]
+fn the_switch_names_the_pinned_profile_in_both_directions() {
+    let mut state = pinned("prod");
+    state.vpn_toggle();
+    let up = state.outbox.pop().unwrap();
+    assert_eq!(up.path, "/v1/vpn/up");
+    assert_eq!(up.body, Some(json!({"org": "demo", "profile": "prod"})));
+    state.pending.clear();
+    state.apply_event("vpn", STATUS);
+    state.vpn_toggle();
+    let down = state.outbox.pop().unwrap();
+    assert_eq!(down.path, "/v1/vpn/down");
+    assert_eq!(down.body, Some(json!({"profile": "prod"})));
+}
+
+#[test]
+fn signing_in_repairs_the_pinned_profile() {
+    let mut state = pinned("prod");
+    state.receive(
+        &request("POST", "/v1/vpn/up"),
+        Err(refusal(401, "signed_out", "Profile prod is signed out.")),
+    );
+    let mut rt = runtime(state, (1100.0, 760.0));
+    click(&mut rt, "vpn-sign-in");
+    let sent = rt.state.outbox.pop().unwrap();
+    assert_eq!(sent.path, "/v1/auth/login");
+    assert_eq!(sent.body, Some(json!({"profile": "prod"})));
+}
+
+#[test]
+fn signed_out_shows_the_signed_out_state_whichever_request_found_out() {
+    for (method, path) in [
+        ("POST", "/v1/vpn/up"),
+        ("POST", "/v1/vpn/down"),
+        ("GET", "/v1/vpn?profile=prod"),
+        ("GET", "/v1/orgs?profile=prod"),
+    ] {
+        let mut state = pinned("prod");
+        state.receive(
+            &request(method, path),
+            Err(refusal(401, "signed_out", "Profile prod is signed out.")),
+        );
+        assert_eq!(state.error, None, "{path}");
+        assert_ne!(
+            state.phase,
+            ViewState::SignedOut,
+            "{path}: only the VPN is signed out"
+        );
+        let rt = runtime(state, (1100.0, 760.0));
+        assert!(shows(&rt, "Sign in to use the VPN"), "{path}");
+        assert!(has_key(&rt, "vpn-sign-in"), "{path}");
+        assert!(!has_key(&rt, "vpn-toggle"), "{path}");
+    }
+}
+
+#[test]
+fn a_signed_out_profile_alone_does_not_sign_out_the_tunnels() {
+    let mut state = pinned("prod");
+    state.receive(
+        &request("GET", "/v1/orgs?profile=prod"),
+        Err(refusal(401, "signed_out", "Profile prod is signed out.")),
+    );
+    assert_eq!(state.phase, ViewState::Loaded);
+    assert_eq!(state.error, None);
+    assert!(shows(
+        &runtime(state, (1100.0, 760.0)),
+        "Sign in to use the VPN"
+    ));
+}
+
+#[test]
+fn the_panel_row_says_so_too() {
+    let mut state = State::fixture("panel", "vpn-off").unwrap();
+    state.receive(
+        &request("GET", "/v1/vpn?profile=prod"),
+        Err(refusal(401, "signed_out", "Profile prod is signed out.")),
+    );
+    let rt = runtime(state, (340.0, 620.0));
+    assert!(shows(&rt, "Sign in to use the VPN."));
+    assert!(!has_key(&rt, "panel-vpn-toggle"));
+}
+
+#[test]
+fn a_later_status_brings_the_vpn_back_after_signing_in() {
+    let mut state = pinned("prod");
+    state.receive(
+        &request("GET", "/v1/vpn?profile=prod"),
+        Err(refusal(401, "signed_out", "Profile prod is signed out.")),
+    );
+    state.receive(
+        &request("GET", "/v1/vpn?profile=prod"),
+        Ok(serde_json::from_str::<Value>(STATUS).unwrap()),
+    );
+    assert!(has_key(&runtime(state, (1100.0, 760.0)), "vpn-toggle"));
+}
+
+#[test]
+fn the_fake_daemon_uses_exactly_the_profile_it_is_given() {
+    let dir = tempfile::tempdir().unwrap();
+    let fake = FakeDaemon::start(dir.path().join("profile.sock")).unwrap();
+    let client = Client::new(fake.path());
+    fake.sign_out("prod");
+    let code = |result: Result<Value, control::Error>| match result {
+        Err(control::Error::Api { status, code, .. }) => Some((status, code)),
+        _ => None,
+    };
+    let signed_out = Some((401, "signed_out".to_owned()));
+    assert_eq!(
+        code(client.request("GET", "/v1/vpn?profile=prod", None)),
+        signed_out
+    );
+    assert_eq!(
+        code(client.request("GET", "/v1/orgs?profile=prod", None)),
+        signed_out
+    );
+    let up = json!({"org": "demo", "profile": "prod"});
+    assert_eq!(
+        code(client.request("POST", "/v1/vpn/up", Some(&up))),
+        signed_out
+    );
+    assert_eq!(
+        code(client.request("POST", "/v1/vpn/down", Some(&json!({"profile": "prod"})))),
+        signed_out
+    );
+    // Another profile is untouched, and the active one is not used in place of a named one.
+    assert_eq!(
+        code(client.request("GET", "/v1/vpn?profile=default", None)),
+        None
+    );
+    assert_eq!(
+        code(client.request("GET", "/v1/orgs?profile=default", None)),
+        None
+    );
+    let status: Value = client.request("GET", "/v1/status", None).unwrap();
+    assert_eq!(status["profile"], "default");
+    // Without a profile the daemon uses its active one.
+    assert_eq!(code(client.request("GET", "/v1/vpn", None)), None);
+    fake.sign_out("default");
+    assert_eq!(code(client.request("GET", "/v1/vpn", None)), signed_out);
+    assert_eq!(
+        code(client.request("GET", "/v1/vpn?profile=other", None)),
+        None
+    );
+}
+
+#[test]
+fn the_fake_daemon_still_serves_the_approvals_query() {
+    let dir = tempfile::tempdir().unwrap();
+    let fake = FakeDaemon::start(dir.path().join("approvals.sock")).unwrap();
+    let client = Client::new(fake.path());
+    let all: Value = client
+        .request("GET", "/v1/approvals?all=true", None)
+        .unwrap();
+    assert!(all["approvals"].is_array());
+}
+
+#[test]
+fn a_failed_organization_list_retries_with_a_growing_wait_and_keeps_the_list() {
+    let mut state = State::fixture("vpn", "vpn-orgs").unwrap();
+    let kept = state.orgs.len();
+    let failed = |state: &mut State| {
+        state.receive(
+            &request("GET", "/v1/orgs"),
+            Err(refusal(502, "api_error", "Reoclo did not answer.")),
+        );
+    };
+    failed(&mut state);
+    assert_eq!(state.orgs.len(), kept, "the list stays");
+    assert_eq!(state.error, None, "a retry is not an error");
+    assert_eq!((state.orgs_retries, state.orgs_retry_scheduled), (1, true));
+    failed(&mut state);
+    assert_eq!(state.orgs_retries, 1, "one retry waits at a time");
+    state.outbox.clear();
+    state.retry_orgs();
+    assert_eq!(asked(&state), ["GET /v1/orgs"]);
+    assert!(!state.orgs_retry_scheduled);
+    state.pending.clear();
+    failed(&mut state);
+    assert_eq!(state.orgs_retries, 2);
+    state.receive(&request("GET", "/v1/orgs"), Ok(json!({"orgs": []})));
+    assert_eq!(state.orgs_retries, 0);
+    assert!(state.orgs.is_empty(), "an answer replaces the list");
+}
+
+#[test]
+fn a_failed_organization_list_is_retried_under_the_pinned_profile() {
+    let mut state = pinned("prod");
+    state.receive(
+        &request("GET", "/v1/orgs?profile=prod"),
+        Err(refusal(502, "api_error", "Reoclo did not answer.")),
+    );
+    state.retry_orgs();
+    assert_eq!(asked(&state), ["GET /v1/orgs?profile=prod"]);
+}
+
+#[test]
+fn opening_the_vpn_page_refreshes_the_organizations_without_emptying_the_picker() {
+    let mut state = State::fixture("vpn", "vpn-orgs").unwrap();
+    state.page = Page::Tunnels;
+    state.show_page(Page::Vpn);
+    assert_eq!(asked(&state), ["GET /v1/orgs"]);
+    assert_eq!(state.orgs.len(), 3, "the current list shows while it loads");
+    let rt = runtime(state, (1100.0, 760.0));
+    assert!(has_key(&rt, "vpn-org-trigger"));
+}
+
+#[test]
+fn the_panel_leaves_the_organization_requests_to_the_main_window() {
+    let mut state = State::fixture("panel", "vpn-off").unwrap();
+    state.receive(&request("GET", "/v1/status"), Ok(status(Some("prod"))));
+    assert!(asked(&state).iter().all(|path| !path.contains("/v1/orgs")));
+    state.receive(
+        &request("GET", "/v1/orgs"),
+        Err(refusal(502, "api_error", "Reoclo did not answer.")),
+    );
+    assert!(!state.orgs_retry_scheduled);
+}
+
+#[test]
+fn a_vpn_event_repaints_the_page_without_input() {
+    let mut rt = page("vpn-off");
+    assert!(shows(&rt, "Off") && !shows(&rt, "On"));
+    // As the window does for a daemon event: an update, then the next frame.
+    assert!(rt.update_if(|s, _| {
+        s.apply_event("vpn", STATUS);
+        true
+    }));
+    rt.frame(0.016);
+    assert!(shows(&rt, "On") && !shows(&rt, "Off"));
+    assert!(shows(&rt, "web-1"));
 }

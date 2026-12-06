@@ -1,5 +1,5 @@
 mod events;
-use super::{Fault, PortsScan, Request, State, ViewState};
+use super::{Fault, PortsScan, Request, State, ViewState, profile::route};
 use crate::model::*;
 use serde_json::Value;
 
@@ -11,14 +11,32 @@ impl State {
 
     fn apply_response(&mut self, request: &Request, response: Result<Value, Fault>) {
         self.pending.remove(&request.path);
+        let route = route(&request.path);
+        let vpn_request = route.starts_with("/v1/vpn");
+        let orgs_request = request.method == "GET" && route == "/v1/orgs";
         let response = match response {
             Err(Fault::Refused {
                 status,
                 code,
                 message,
                 ..
-            }) if request.path.starts_with("/v1/vpn") => {
+            }) if vpn_request => {
                 self.vpn_refused(status, code, message);
+                return;
+            }
+            // A request naming the pinned profile finds out about that profile alone, so the
+            // tunnels, which run under the daemon's own, are not signed out by it.
+            Err(Fault::SignedOut { code, message })
+                if vpn_request || orgs_request && self.profile.is_some() =>
+            {
+                self.vpn_refused(401, code, message);
+                return;
+            }
+            Err(fault)
+                if orgs_request
+                    && !matches!(fault, Fault::Offline(_) | Fault::SignedOut { .. }) =>
+            {
+                self.orgs_failed();
                 return;
             }
             Err(Fault::Refused { text, .. }) => Err(Fault::Error(text)),
@@ -57,7 +75,7 @@ impl State {
                         self.phase = ViewState::Offline;
                         message
                     }
-                    Fault::SignedOut(message) => {
+                    Fault::SignedOut { message, .. } => {
                         self.phase = ViewState::SignedOut;
                         message
                     }
@@ -96,9 +114,11 @@ impl State {
     }
 
     fn accept(&mut self, request: &Request, value: Value) -> Result<(), serde_json::Error> {
-        match (request.method.as_str(), request.path.as_str()) {
+        match (request.method.as_str(), route(&request.path)) {
             ("GET", "/v1/status") => {
                 self.model.status = serde_json::from_value(value)?;
+                self.pin_profile(self.model.status.profile.clone());
+                self.fetch_profile_data();
                 self.refresh_service();
                 self.remember_relay();
                 self.find_cli(false);
@@ -154,6 +174,7 @@ impl State {
             }
             ("GET", "/v1/orgs") => {
                 self.orgs = serde_json::from_value::<OrgList>(value)?.orgs;
+                self.orgs_retries = 0;
                 if self.org.is_empty() {
                     self.org = self
                         .orgs

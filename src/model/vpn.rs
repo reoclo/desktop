@@ -109,8 +109,10 @@ impl VpnRefusal {
         self.code == "helper_without_mesh"
     }
 
+    /// The profile the request named has no session: `signed_out`, or `not_signed_in` from a
+    /// daemon that does not take a profile.
     pub fn not_signed_in(&self) -> bool {
-        self.code == "not_signed_in"
+        matches!(self.code.as_str(), "signed_out" | "not_signed_in")
     }
 
     pub fn unsupported_platform(&self) -> bool {

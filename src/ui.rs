@@ -16,6 +16,7 @@ mod onboarding;
 mod panel;
 mod panel_tunnel;
 mod panel_vpn;
+mod profile;
 mod replies;
 mod settings;
 mod setup_flow;

@@ -145,7 +145,7 @@ pub fn phase_alert(s: &State, k: &Kit) -> El {
                                 tx.close_window();
                             }
                         }
-                        ViewState::SignedOut => s.request("POST", "/v1/auth/login", None),
+                        ViewState::SignedOut => s.sign_in(),
                         ViewState::Offline => s.modal = Some("start".into()),
                         ViewState::Error => s.request("GET", "/v1/tunnels", None),
                         ViewState::Loading | ViewState::Loaded => {}

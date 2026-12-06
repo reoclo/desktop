@@ -255,14 +255,26 @@ impl State {
         if page == Page::Settings {
             self.find_cli(true);
         }
+        // The list loaded when the app connected; someone may have joined an organization since.
+        if page == Page::Vpn && !self.panel {
+            self.fetch_orgs();
+        }
     }
 
     pub fn request(&mut self, method: &str, path: &str, body: Option<Value>) {
+        if !self.pending.contains(path) {
+            self.error = None;
+            self.notice = None;
+        }
+        self.dispatch(method, path, body);
+    }
+
+    /// Sends a request that something the person did did not ask for, so a message already on
+    /// screen stays.
+    pub(in crate::ui) fn dispatch(&mut self, method: &str, path: &str, body: Option<Value>) {
         if self.pending.contains(path) {
             return;
         }
-        self.error = None;
-        self.notice = None;
         let request = Request {
             method: method.into(),
             path: path.into(),

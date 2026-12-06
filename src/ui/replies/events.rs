@@ -9,6 +9,7 @@ impl State {
         match name {
             "auth" => match self.model.auth.status.as_str() {
                 "success" => {
+                    self.pin_profile(self.model.auth.profile.clone());
                     self.phase = ViewState::Loaded;
                     self.error = None;
                     self.model.status.signed_in = Some(true);

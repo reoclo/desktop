@@ -24,16 +24,16 @@ fn deliver(
     }
 }
 
+/// Asks for everything that does not depend on the profile. The status reply makes the app ask
+/// for the VPN and the organizations, under the profile it pinned.
 fn refresh(client: &Client, handles: &[AppHandle<State>]) {
     for path in [
         "/v1/status",
         "/v1/tunnels",
         "/v1/foreground",
-        "/v1/orgs",
         "/v1/approvals",
         "/v1/settings",
         "/v1/hosts",
-        "/v1/vpn",
     ] {
         let request = Request {
             method: "GET".into(),
