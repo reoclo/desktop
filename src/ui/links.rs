@@ -1,5 +1,5 @@
 mod reaching;
-use super::{Page, Request, State, ViewState, form::actions::default_hostname};
+use super::{Page, Request, State, ViewState, form::actions::default_hostname, profile::route};
 use crate::{
     control::segment,
     link::{self, LinkKind, ResourceLink},
@@ -105,7 +105,7 @@ impl State {
             self.link_orgs();
         } else {
             self.set_link_step(LinkStep::SignIn);
-            self.link_request("POST", "/v1/auth/login", None);
+            self.link_request("POST", "/v1/auth/login", self.login_body());
         }
     }
 
@@ -118,14 +118,15 @@ impl State {
 
     fn link_orgs(&mut self) {
         self.set_link_step(LinkStep::Orgs);
-        self.link_request("GET", "/v1/orgs", None);
+        let orgs = self.profiled("/v1/orgs");
+        self.link_request("GET", &orgs, None);
     }
 
     pub(super) fn link_reply(&mut self, request: &Request) {
         let Some(step) = self.link_step() else {
             return;
         };
-        let (method, path) = (request.method.as_str(), request.path.as_str());
+        let (method, path) = (request.method.as_str(), route(&request.path));
         match step {
             LinkStep::Orgs if method == "GET" && path == "/v1/orgs" => self.link_after_orgs(),
             LinkStep::Servers if method == "GET" && path.ends_with("/servers") => {
@@ -143,7 +144,7 @@ impl State {
         let Some(step) = self.link_step() else {
             return;
         };
-        let (method, path) = (request.method.as_str(), request.path.as_str());
+        let (method, path) = (request.method.as_str(), route(&request.path));
         let owned = match step {
             LinkStep::SignIn => method == "POST" && path == "/v1/auth/login",
             LinkStep::Orgs => method == "GET" && path == "/v1/orgs",

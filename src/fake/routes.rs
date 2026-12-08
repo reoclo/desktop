@@ -28,6 +28,17 @@ fn refuse(status: u16, code: &str, message: &str) -> Reply {
     )
 }
 
+/// The profile a request names in its query or body. A request naming none runs under the active one.
+fn profile_of(f: &Fixture, query: &str, input: &Value) -> String {
+    query
+        .split('&')
+        .find_map(|pair| pair.strip_prefix("profile="))
+        .or_else(|| input.get("profile").and_then(Value::as_str))
+        .or(f.status.profile.as_deref())
+        .unwrap_or("default")
+        .to_owned()
+}
+
 /// As the daemon does, a request past its expiry leaves the pending list and can no longer be decided.
 fn expire_approvals(f: &mut Fixture) {
     let now = time::OffsetDateTime::now_utc();
@@ -44,6 +55,18 @@ fn expire_approvals(f: &mut Fixture) {
 
 pub(super) fn route(f: &mut Fixture, method: &str, path: &str, input: Value) -> Reply {
     expire_approvals(f);
+    let (path, query) = path.split_once('?').unwrap_or((path, ""));
+    // With a profile the daemon uses exactly that one, and never falls back to another.
+    if matches!(path, "/v1/vpn" | "/v1/vpn/up" | "/v1/vpn/down" | "/v1/orgs") {
+        let profile = profile_of(f, query, &input);
+        if f.signed_out.contains(&profile) {
+            return refuse(
+                401,
+                "signed_out",
+                &format!("Profile {profile} is signed out. Run reoclo login."),
+            );
+        }
+    }
     match (method, path) {
         ("GET", "/v1/status") => return (200, json!(f.status), None),
         ("GET", "/v1/hosts") => {
@@ -93,8 +116,10 @@ pub(super) fn route(f: &mut Fixture, method: &str, path: &str, input: Value) -> 
             );
         }
         ("GET", "/v1/orgs") => return (200, json!({"orgs":f.orgs}), None),
-        ("GET", "/v1/approvals") => return (200, json!({"approvals":f.approvals}), None),
-        ("GET", "/v1/approvals?all=true") => {
+        ("GET", "/v1/approvals") if query != "all=true" => {
+            return (200, json!({"approvals":f.approvals}), None);
+        }
+        ("GET", "/v1/approvals") => {
             let all: Vec<_> = f
                 .approvals
                 .iter()

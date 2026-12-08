@@ -116,7 +116,7 @@ fn actions(t: &TunnelView, s: &State, k: &Kit) -> El {
         if t.state == TunnelState::NeedsSignIn {
             actions = actions.child(
                 Button::new("Sign in")
-                    .on_press(|s: &mut State| s.request("POST", "/v1/auth/login", None))
+                    .on_press(State::sign_in)
                     .primary(k)
                     .key("tunnel-sign-in"),
             );

@@ -210,15 +210,24 @@ fn state_tone(state: TunnelState) -> Tone {
 
 /// A failure the person should read, placed where it cannot be scrolled past.
 pub fn alert(message: &str, k: &Kit) -> El {
+    callout("alert", Tone::Danger, message, k)
+}
+
+/// A problem that leaves the feature working, in the same place and shape as an alert.
+pub fn warning(message: &str, k: &Kit) -> El {
+    callout("status", Tone::Warning, message, k)
+}
+
+fn callout(role: &'static str, tone: Tone, message: &str, k: &Kit) -> El {
     row()
-        .role("alert")
+        .role(role)
         .w_full()
         .gap(SM)
-        .child(mark(Tone::Danger, k).mt(XS + 2.0))
+        .child(mark(tone, k).mt(XS + 2.0))
         .child(
             text(message)
                 .font(BODY)
-                .color(k.c.danger.fg)
+                .color(tone_color(tone, k))
                 .wrap()
                 .selectable(true)
                 .grow(1.0)

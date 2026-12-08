@@ -107,6 +107,13 @@ pub struct State {
     /// The notice on screen and the clock time it goes away.
     pub notice_shown: Option<(String, f64)>,
     pub orgs: Vec<Org>,
+    /// The profile this app uses, and sends with every VPN and organization request. Pinned from
+    /// the first profile the daemon reports, so the daemon's active profile moving cannot move the app.
+    pub profile: Option<String>,
+    /// Failed organization loads since the last one that worked, which set the wait before the next try.
+    pub orgs_retries: u32,
+    /// A retry of the organization load is waiting.
+    pub orgs_retry_scheduled: bool,
     pub servers: Vec<Server>,
     pub ports: Vec<Port>,
     pub ports_scan: PortsScan,
@@ -220,6 +227,9 @@ impl Default for State {
             trust_check: None,
             notice_shown: None,
             orgs: Vec::new(),
+            profile: None,
+            orgs_retries: 0,
+            orgs_retry_scheduled: false,
             servers: Vec::new(),
             ports: Vec::new(),
             ports_scan: PortsScan::Idle,

@@ -1,6 +1,6 @@
 [package]
 name = "reoclo-desktop"
-version = "0.10.0"
+version = "0.10.1"
 edition = "2024"
 license = "Apache-2.0"
 description = "Reoclo for macOS: your Reoclo tunnels and local HTTPS in the menu bar"

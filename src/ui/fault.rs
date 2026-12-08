@@ -3,7 +3,11 @@ use crate::control::Error;
 #[derive(Clone, Debug)]
 pub enum Fault {
     Offline(String),
-    SignedOut(String),
+    /// The daemon has no session for the profile. `code` is the daemon's, for routes that act on it.
+    SignedOut {
+        code: String,
+        message: String,
+    },
     /// The daemon may have acted, but no reply came back.
     Lost(String),
     /// The daemon refused with a code, which only some routes act on. Anywhere else it reads as `Error(text)`.
@@ -29,10 +33,14 @@ impl From<Error> for Fault {
                 Self::Offline(message)
             }
             Error::Io(_) | Error::Protocol(_) => Self::Lost(message),
-            Error::Api { status: 401, .. } => Self::SignedOut(message),
             Error::Api {
-                state: Some(state), ..
-            } if state == "needs_sign_in" => Self::SignedOut(message),
+                status: 401, code, ..
+            } => Self::SignedOut { code, message },
+            Error::Api {
+                state: Some(state),
+                code,
+                ..
+            } if state == "needs_sign_in" => Self::SignedOut { code, message },
             Error::Api {
                 status,
                 code,

@@ -84,7 +84,7 @@ impl State {
 
     fn request_login(&mut self) {
         self.flow.login = LoginStep::RequestingCode;
-        self.request("POST", "/v1/auth/login", None);
+        self.sign_in();
     }
 
     fn install_service(&mut self, resume: Resume) {

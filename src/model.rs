@@ -109,6 +109,8 @@ pub struct Status {
     pub pid: u32,
     pub uptime_seconds: u64,
     pub signed_in: Option<bool>,
+    /// The profile the daemon runs under. Daemons that do not say leave the app unpinned.
+    pub profile: Option<String>,
     pub https: Option<Https>,
     pub ca: Option<Ca>,
     pub hosts: Option<Hosts>,
@@ -241,6 +243,8 @@ pub struct AuthEvent {
     pub verification_uri_complete: Option<String>,
     pub message: Option<String>,
     pub status: String,
+    /// The profile a finished sign-in belongs to.
+    pub profile: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
